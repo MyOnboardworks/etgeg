@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Data Science Professional — Replica UI</title>
+  <meta name="description" content="Mimo-style Data Science learning UI — single-file HTML/CSS/JS template ready for Webflow/Framer import and no-code adaptation." />
+  <!-- External libs (CDN) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css" integrity="" crossorigin="anonymous" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
+  <!-- Skulpt for running Python in-browser -->
+  <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+
+  <style>
+    /* ===== Global / Reset ===== */
+    :root{
+      --bg:#0f1724; /* deep navy */
+      --panel:#0f172a;
+      --card:#0f2030;
+      --muted:#98a0b3;
+      --accent:#3a82f7; /* bright blue */
+      --accent-2:#f9c900; /* yellow */
+      --white:#ffffff;
+      --radius:12px;
+      --glass: rgba(255,255,255,0.04);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; background:var(--bg); color:var(--white);}
+
+    /* Layout */
+    .app{display:grid;grid-template-columns:320px 1fr 320px;gap:20px;height:100vh;padding:20px}
+    @media (max-width: 980px){.app{grid-template-columns:1fr;grid-auto-rows:auto;padding:12px;}}
+
+    /* Sidebar (left) */
+    .sidebar{background:linear-gradient(180deg, rgba(20,28,44,0.6), rgba(10,14,24,0.6));border-radius:var(--radius);padding:20px;position:relative;box-shadow:0 6px 18px rgba(0,0,0,0.6)}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    .brand .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:700}
+    .brand h1{font-size:16px;margin:0}
+
+    .cert-card{background:var(--card);padding:14px;border-radius:10px;margin-bottom:18px}
+    .cert-card h3{margin:0;font-size:13px}
+    .progress-wrap{margin-top:10px}
+    .progress{background:rgba(255,255,255,0.06);height:10px;border-radius:999px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:40%;transition:width .4s}
+    .sidebar nav{margin-top:8px}
+    .section-item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;margin-bottom:6px;cursor:pointer}
+    .section-item[aria-current="true"]{background:rgba(255,255,255,0.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.02)}
+    .section-item .dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,0.06)}
+    .section-item .title{font-size:13px}
+    .section-item .pct{margin-left:auto;font-size:12px;color:var(--muted)}
+
+    /* Center main */
+    .main{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02));border-radius:var(--radius);padding:20px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+    .lesson-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .lesson-title{font-size:20px;margin:0}
+    .lesson-meta{color:var(--muted);font-size:13px}
+
+    .card{background:var(--card);padding:14px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,0.45)}
+
+    .editor-row{display:grid;grid-template-columns:1fr 320px;gap:14px}
+    @media (max-width:980px){.editor-row{grid-template-columns:1fr}}
+
+    /* Code editor styles (CodeMirror will apply) */
+    .code-wrap{min-height:240px;border-radius:8px;overflow:hidden}
+    .output{margin-top:8px;background:rgba(0,0,0,0.4);padding:10px;border-radius:8px;min-height:80px;white-space:pre-wrap;color:#d6e6ff}
+
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;border:none;cursor:pointer;font-weight:600}
+    .btn-primary{background:var(--accent);color:var(--white)}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--white)}
+
+    .lesson-controls{display:flex;gap:8px;align-items:center}
+
+    /* Right lessons panel */
+    .right{background:linear-gradient(180deg, rgba(20,28,44,0.6), rgba(10,14,24,0.6));padding:18px;border-radius:var(--radius);overflow:auto}
+    .lesson-list{display:flex;flex-direction:column;gap:8px}
+    .lesson-row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px}
+    .lesson-row[aria-complete="true"]{opacity:0.6}
+    .mini-bar{height:6px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden;width:120px}
+    .mini-bar > i{display:block;height:100%;background:var(--accent);width:40%}
+
+    /* Projects grid */
+    .projects{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+    .project-card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02));padding:12px;border-radius:10px}
+    .thumbnail{height:100px;border-radius:8px;background:linear-gradient(135deg, rgba(58,130,247,0.25), rgba(249,201,0,0.12));display:flex;align-items:center;justify-content:center}
+    .badge{display:inline-block;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,0.04);font-size:12px;margin-top:8px}
+
+    footer.small{font-size:12px;color:var(--muted);padding:8px}
+
+    /* Accessibility focus */
+    .section-item:focus,.btn:focus,.lesson-row:focus{outline:3px solid rgba(58,130,247,0.18);outline-offset:2px}
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Data Science Learning App">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <div class="logo" aria-hidden>DS</div>
+        <div>
+          <h1>Data Science Pro</h1>
+          <div style="font-size:12px;color:var(--muted)">Career Path • 20+ Sections</div>
+        </div>
+      </div>
+
+      <div class="cert-card card" role="region" aria-label="certificate progress">
+        <h3>Data Science Professional Certificate</h3>
+        <div class="progress-wrap">
+          <div class="progress" aria-hidden><i id="career-progress-bar" style="width:20%"></i></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px">Progress: <strong id="career-progress">20%</strong></div>
+        </div>
+      </div>
+
+      <nav aria-label="Sections">
+        <div id="sections-list"></div>
+      </nav>
+
+      <div style="position:absolute;bottom:18px;left:20px;right:20px;font-size:12px;color:var(--muted)">
+        <div>Logged in as <strong>Student</strong></div>
+        <div style="margin-top:6px">Streak: <strong id="streak">3</strong> days</div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main" id="main" tabindex="0">
+      <div class="lesson-head">
+        <div>
+          <h2 class="lesson-title" id="lesson-title">Welcome to Data Science</h2>
+          <div class="lesson-meta" id="lesson-meta">Section • Lesson • Estimated 8–12 minutes</div>
+        </div>
+        <div class="lesson-controls">
+          <button class="btn btn-ghost" id="hint-btn" aria-label="Show hint">💡 Hint</button>
+          <button class="btn btn-primary" id="next-btn" aria-label="Next lesson">Next Lesson ➜</button>
+        </div>
+      </div>
+
+      <section class="card" id="lesson-card">
+        <h3 id="lesson-subtitle">Lesson</h3>
+        <p id="lesson-desc">Interactive lesson content goes here. Follow along and complete the short exercises to earn progress.</p>
+
+        <div class="editor-row" style="margin-top:12px">
+          <div>
+            <div class="card code-wrap" aria-label="Code editor">
+              <textarea id="code" aria-label="Code editor" style="width:100%;height:260px"># Try a simple pandas example\nimport json\nprint('Hello Data Science')</textarea>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+              <button class="btn btn-primary" id="run-btn">Run</button>
+              <button class="btn btn-ghost" id="submit-btn">Submit Answer</button>
+              <div style="margin-left:auto;color:var(--muted);font-size:13px">Status: <span id="status">Not submitted</span></div>
+            </div>
+            <div class="output" id="output" role="region" aria-live="polite">Program output will appear here.</div>
+          </div>
+
+          <aside class="card" style="min-width:260px;">
+            <h4>Tips & Tools</h4>
+            <ul style="color:var(--muted);font-size:13px">
+              <li>Use <code>pandas</code> for tabular data.</li>
+              <li>Plot with <code>matplotlib</code> or <code>seaborn</code>.</li>
+              <li>Submit to auto-grade simple questions.</li>
+            </ul>
+            <div style="margin-top:12px">
+              <strong>Resources</strong>
+              <div style="font-size:13px;color:var(--muted);margin-top:6px">Datasets, cheat sheets, and community forum links.</div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:12px">
+        <h4>Guided Projects</h4>
+        <div class="projects" id="projects-grid">
+          <!-- project cards injected -->
+        </div>
+      </section>
+
+      <footer class="card small">Tip: This template stores progress in your browser. Use <strong>Export</strong> to save JSON for migration into no-code platforms.</footer>
+    </main>
+
+    <!-- RIGHT PANEL -->
+    <aside class="right" aria-label="Lesson panel">
+      <div class="card" style="margin-bottom:12px">
+        <h4>Lessons</h4>
+        <div class="lesson-list" id="lesson-list"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:12px">
+        <h4>Featured Testimonial</h4>
+        <blockquote style="color:var(--muted);font-size:13px">"This course helped me land my first data analyst role — hands-on projects & clear feedback." — A. Student</blockquote>
+      </div>
+
+      <div class="card">
+        <h4>Progress Summary</h4>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><div style="flex:1"><div class="progress" aria-hidden><i id="summary-bar" style="width:20%"></i></div></div><div style="width:48px;text-align:right"> <strong id="summary-pct">20%</strong></div></div>
+        <div style="margin-top:8px;color:var(--muted);font-size:13px">Certificates: <strong id="cert-count">0</strong></div>
+      </div>
+
+    </aside>
+  </div>
+
+  <script>
+    /***** Curriculum data (20 sections, each with lessons) *****/
+    const curriculum = [
+      {id:1,title:'Intro to Data Science',lessons:[
+        {id:101,title:'What is Data Science?',type:'lesson',content:'Overview of data science, roles, and outcomes.'},
+        {id:102,title:'Tools & Environment',type:'lesson',content:'Python, R, Jupyter, Git, and datasets.'},
+        {id:103,title:'First Steps: Hello Data',type:'exercise',content:'Print a message using Python.'}
+      ]},
+      {id:2,title:'Python Basics',lessons:[{id:201,title:'Data Types in Python'},{id:202,title:'Control Flow & Loops'},{id:203,title:'Functions & Modules'}]},
+      {id:3,title:'Pandas Basics',lessons:[{id:301,title:'Series & DataFrames'},{id:302,title:'Indexing & Selection'},{id:303,title:'Missing Data'}]},
+      {id:4,title:'Data Cleaning',lessons:[{id:401,title:'Detecting & Handling Nulls'},{id:402,title:'Data Type Conversion'},{id:403,title:'Deduping & Validation'}]},
+      {id:5,title:'Exploratory Data Analysis',lessons:[{id:501,title:'Descriptive Stats'},{id:502,title:'Grouping & Aggregation'},{id:503,title:'Outliers & Transformations'}]},
+      {id:6,title:'Visualization',lessons:[{id:601,title:'Matplotlib Basics'},{id:602,title:'Seaborn for EDA'},{id:603,title:'Interactive Plots'}]},
+      {id:7,title:'Statistics & Probability',lessons:[{id:701,title:'Probability Foundations'},{id:702,title:'Hypothesis Testing'},{id:703,title:'Confidence Intervals'}]},
+      {id:8,title:'Regression Models',lessons:[{id:801,title:'Linear Regression'},{id:802,title:'Regularization'},{id:803,title:'Model Evaluation'}]},
+      {id:9,title:'Classification',lessons:[{id:901,title:'Logistic Regression'},{id:902,title:'Decision Trees'},{id:903,title:'Evaluation Metrics'}]},
+      {id:10,title:'Unsupervised Learning',lessons:[{id:1001,title:'K-Means'},{id:1002,title:'Hierarchical Clustering'},{id:1003,title:'Dimensionality Reduction'}]},
+      {id:11,title:'Model Deployment',lessons:[{id:1101,title:'APIs with Flask'},{id:1102,title:'Containers & Docker'},{id:1103,title:'Monitoring Models'}]},
+      {id:12,title:'Deep Learning Basics',lessons:[{id:1201,title:'Neural Network Concepts'},{id:1202,title:'TensorFlow/PyTorch Intro'},{id:1203,title:'CNNs & RNNs Overview'}]},
+      {id:13,title:'NLP',lessons:[{id:1301,title:'Text Preprocessing'},{id:1302,title:'Embedding & Transformers'},{id:1303,title:'Sentiment Analysis'}]},
+      {id:14,title:'Time Series',lessons:[{id:1401,title:'Decomposition'},{id:1402,title:'ARIMA Models'},{id:1403,title:'Forecasting'}]},
+      {id:15,title:'SQL & Databases',lessons:[{id:1501,title:'Basic SELECT'},{id:1502,title:'Joins & Aggregations'},{id:1503,title:'Window Functions'}]},
+      {id:16,title:'Big Data Tools',lessons:[{id:1601,title:'Spark Basics'},{id:1602,title:'Cloud Storage'},{id:1603,title:'Processing Pipelines'}]},
+      {id:17,title:'Feature Engineering',lessons:[{id:1701,title:'Encoding & Scaling'},{id:1702,title:'Feature Selection'},{id:1703,title:'Pipelines'}]},
+      {id:18,title:'Model Interpretability',lessons:[{id:1801,title:'SHAP & LIME'},{id:1802,title:'Partial Dependence'},{id:1803,title:'Fairness'}]},
+      {id:19,title:'Capstone Projects',lessons:[{id:1901,title:'EDA Dashboard'},{id:1902,title:'Classifier App'},{id:1903,title:'Time Series Forecast'}]},
+      {id:20,title:'Career & Interview Prep',lessons:[{id:2001,title:'Portfolio & Resume'},{id:2002,title:'Technical Interviews'},{id:2003,title:'Case Study Practice'}]}
+    ];
+
+    // Projects (bottom grid)
+    const projects = [
+      {title:'EDA Dashboard',level:'Beginner',desc:'Explore a dataset and build an interactive dashboard.'},
+      {title:'Classifier App',level:'Intermediate',desc:'Train and deploy a classifier for labeled data.'},
+      {title:'Clustering Visualizer',level:'Intermediate',desc:'Visualize clustering results interactively.'},
+      {title:'Receipt Analyzer',level:'Practical',desc:'OCR + NLP to extract purchase info.'},
+      {title:'Time Series Forecaster',level:'Advanced',desc:'Build a forecasting pipeline.'},
+      {title:'Deep Learning Mini-Project',level:'Advanced',desc:'Train a CNN on an image dataset.'}
+    ];
+
+    /***** State and storage helpers *****/
+    const STORAGE_KEY = 'ds_mimo_progress_v1';
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    if(!state.sectionsCompleted) state.sectionsCompleted = {};
+    if(!state.lessonProgress) state.lessonProgress = {}; // lessonId -> percent
+
+    function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderProgressSummary(); }
+
+    /***** Rendering UI pieces dynamically *****/
+    const sectionsListEl = document.getElementById('sections-list');
+    const lessonListEl = document.getElementById('lesson-list');
+    const projectsGrid = document.getElementById('projects-grid');
+    const lessonTitle = document.getElementById('lesson-title');
+    const lessonSubtitle = document.getElementById('lesson-subtitle');
+    const lessonDesc = document.getElementById('lesson-desc');
+    const careerProgressBar = document.getElementById('career-progress-bar');
+    const careerProgressTxt = document.getElementById('career-progress');
+
+    let currentSectionIdx = 0; // default
+    let currentLessonIdx = 0;
+
+    function pctFromLessons(lessons){
+      let done=0; lessons.forEach(l=>{ if(state.lessonProgress[l.id] && state.lessonProgress[l.id]>=100) done++; });
+      return Math.round((done/lessons.length)*100);
+    }
+
+    function renderSections(){
+      sectionsListEl.innerHTML='';
+      curriculum.forEach((s,si)=>{
+        const pct = pctFromLessons(s.lessons);
+        const div = document.createElement('div');
+        div.className='section-item'; div.tabIndex=0; div.setAttribute('role','button');
+        if(si===currentSectionIdx) div.setAttribute('aria-current','true');
+        div.innerHTML = `<div class="dot" aria-hidden></div><div class="title">${s.title}</div><div class="pct">${pct}%</div>`;
+        div.onclick = ()=>{ currentSectionIdx=si; currentLessonIdx=0; renderAll(); };
+        sectionsListEl.appendChild(div);
+      })
+    }
+
+    function renderLessonsPanel(){
+      const sec = curriculum[currentSectionIdx];
+      lessonListEl.innerHTML='';
+      sec.lessons.forEach((l,li)=>{
+        const row = document.createElement('div'); row.className='lesson-row'; row.tabIndex=0;
+        const completed = state.lessonProgress[l.id] && state.lessonProgress[l.id]>=100;
+        row.setAttribute('aria-complete', completed? 'true': 'false');
+        row.innerHTML = `<div style="flex:1">${l.title}</div><div class="mini-bar" aria-hidden><i style="width:${state.lessonProgress[l.id]||0}%"></i></div>`;
+        row.onclick = ()=>{ currentLessonIdx=li; renderAll(); };
+        lessonListEl.appendChild(row);
+      })
+    }
+
+    function renderMainLesson(){
+      const sec = curriculum[currentSectionIdx];
+      const lesson = sec.lessons[currentLessonIdx];
+      lessonTitle.textContent = `${sec.title} — ${lesson.title}`;
+      lessonSubtitle.textContent = lesson.type === 'exercise' ? 'Coding Exercise' : 'Lesson';
+      lessonDesc.textContent = lesson.content || 'Read the lesson and complete short interactive exercises.';
+      document.getElementById('status').textContent = (state.lessonProgress[lesson.id]||0) >= 100 ? 'Completed' : 'Not submitted';
+    }
+
+    function renderProjects(){
+      projectsGrid.innerHTML='';
+      projects.forEach(p=>{
+        const pc = document.createElement('div'); pc.className='project-card';
+        pc.innerHTML = `<div class="thumbnail" aria-hidden><strong style="font-size:14px">${p.title.split(' ')[0]}</strong></div><div style="font-weight:700;margin-top:8px">${p.title}</div><div class="badge">${p.level}</div><div style="font-size:13px;color:var(--muted);margin-top:6px">${p.desc}</div>`;
+        projectsGrid.appendChild(pc);
+      })
+    }
+
+    function renderProgressSummary(){
+      // career progress = avg of sections
+      let total=0; curriculum.forEach(s=> total+=pctFromLessons(s.lessons));
+      const careerPct = Math.round(total / curriculum.length);
+      careerProgressBar.style.width = careerPct + '%';
+      careerProgressTxt.textContent = careerPct + '%';
+      document.getElementById('summary-bar').style.width = careerPct + '%';
+      document.getElementById('summary-pct').textContent = careerPct + '%';
+      document.getElementById('cert-count').textContent = Object.values(state.sectionsCompleted || {}).filter(x=>x).length;
+    }
+
+    function renderAll(){ renderSections(); renderLessonsPanel(); renderMainLesson(); renderProjects(); renderProgressSummary(); }
+
+    /***** Editor & Executor (Skulpt) setup *****/
+    // Initialize CodeMirror
+    const textarea = document.getElementById('code');
+    const editor = CodeMirror.fromTextArea(textarea, {mode:'python',lineNumbers:true,indentUnit:4,tabSize:4});
+
+    function outf(text){ const out = document.getElementById('output'); out.textContent += text; }
+    function builtinRead(x){ if(Sk.builtinFiles && Sk.builtinFiles["files"][x]) return Sk.builtinFiles["files"][x]; return null; }
+
+    async function runCode(){
+      const prog = editor.getValue();
+      const outEl = document.getElementById('output'); outEl.textContent = '';
+      Sk.pre = 'output';
+      Sk.configure({ output:outf, read:builtinRead });
+      try{
+        await Sk.misceval.asyncToPromise(()=>Sk.importMainWithBody('<stdin>', false, prog, true));
+      }catch(e){ outEl.textContent = 'Error: ' + e.toString(); }
+    }
+
+    document.getElementById('run-btn').addEventListener('click', ()=>{ runCode(); });
+
+    /***** Auto-grading (simple) *****/
+    document.getElementById('submit-btn').addEventListener('click', async ()=>{
+      const sec = curriculum[currentSectionIdx];
+      const lesson = sec.lessons[currentLessonIdx];
+      const code = editor.getValue();
+      // Very simple grading heuristics depending on lesson id / title
+      let ok=false; let feedback='';
+      if(lesson.title.toLowerCase().includes('hello') || lesson.title.toLowerCase().includes('first')){
+        ok = code.toLowerCase().includes('print(') || code.toLowerCase().includes('print ');
+        feedback = ok? 'Nice — Found a print statement.': 'Please print output using print().';
+      } else if(lesson.title.toLowerCase().includes('missing') || lesson.title.toLowerCase().includes('null')){
+        ok = code.toLowerCase().includes('dropna') || code.toLowerCase().includes('fillna');
+        feedback = ok? 'Good — handling missing values detected.': 'Try using pandas .dropna() or .fillna().';
+      } else {
+        // generic check: used pandas or matplotlib
+        ok = /pandas|pd|matplotlib|seaborn/.test(code.toLowerCase());
+        feedback = ok? 'Looks like you used data libraries — good start.': 'Try importing pandas or using basic Python to manipulate data.';
+      }
+
+      if(ok){
+        state.lessonProgress[lesson.id] = 100; document.getElementById('status').textContent='Completed';
+        // mark section complete if all lessons done
+        const pct = pctFromLessons(sec.lessons);
+        if(pct===100) state.sectionsCompleted[sec.id]=true;
+        saveState(); renderAll();
+        alert('Auto-grade: Passed. ' + feedback);
+      } else {
+        state.lessonProgress[lesson.id] = Math.min( (state.lessonProgress[lesson.id]||0) + 20, 99 );
+        saveState(); renderAll();
+        alert('Auto-grade: Needs work. ' + feedback);
+      }
+    });
+
+    // Next lesson
+    document.getElementById('next-btn').addEventListener('click', ()=>{
+      const sec = curriculum[currentSectionIdx];
+      if(currentLessonIdx < sec.lessons.length -1){ currentLessonIdx++; } else { if(currentSectionIdx < curriculum.length-1){ currentSectionIdx++; currentLessonIdx=0; } }
+      renderAll();
+    });
+
+    // Hint button (simple)
+    document.getElementById('hint-btn').addEventListener('click', ()=>{
+      const sec = curriculum[currentSectionIdx]; const lesson=sec.lessons[currentLessonIdx];
+      alert('Hint: ' + (lesson.hint || 'Think about which library (pandas/matplotlib) fits this task.'));
+    });
+
+    // Initial render
+    renderAll();
+
+    // Accessibility shortcuts
+    document.addEventListener('keydown', (e)=>{
+      if((e.ctrlKey||e.metaKey) && e.key==='s'){ e.preventDefault(); saveState(); alert('Progress saved.'); }
+      if(e.key==='ArrowRight') document.getElementById('next-btn').click();
+    });
+
+    // Export / Import helper (quick)
+    window.exportProgress = ()=>{ const data = JSON.stringify(state); const a = document.createElement('a'); const blob = new Blob([data],{type:'application/json'}); a.href = URL.createObjectURL(blob); a.download='ds_progress.json'; a.click(); }
+
+  </script>
+
+  <!-- Pyodide integration (adds full Python runtime with pandas/numpy/matplotlib in-browser) -->
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.23.4/full/pyodide.js"></script>
+  <script>
+    let pyodideReady = false;
+    async function ensurePyodide(){
+      if(window.pyodide) return window.pyodide;
+      const outEl = document.getElementById('output');
+      outEl.textContent = 'Loading Python runtime (this may take ~10–30s first time)...';
+      window.pyodide = await loadPyodide({indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.23.4/full/'});
+      try{
+        await window.pyodide.loadPackage(['pandas','numpy','matplotlib']);
+      }catch(e){ console.warn('Package preloading failed or partial: ', e); }
+      pyodideReady = true;
+      outEl.textContent = '';
+      return window.pyodide;
+    }
+
+    async function runCodePyodide(){
+      const outEl = document.getElementById('output'); outEl.textContent = '';
+      await ensurePyodide();
+      const code = editor.getValue();
+      const wrapped = `import sys, io\nsys.stdout = io.StringIO()\n` + code + `\n_output = sys.stdout.getvalue()`;
+      try{
+        await window.pyodide.runPythonAsync(wrapped);
+        const out = window.pyodide.runPython('_output');
+        outEl.textContent = out || 'No output.';
+      }catch(e){ outEl.textContent = 'Error: ' + e; }
+    }
+
+    // Attach to the existing run button (this will coexist with any prior bindings)
+    document.getElementById('run-btn').addEventListener('click', ()=>{ runCodePyodide(); });
+
+    // Optional helper: allow installing packages at runtime via micropip
+    async function installPackage(pkg){ await ensurePyodide(); const outEl = document.getElementById('output'); outEl.textContent = 'Installing '+pkg+'...';
+      try{ await window.pyodide.runPythonAsync(`import micropip\nawait micropip.install('${pkg}')`); outEl.textContent = 'Installed '+pkg; }catch(e){ outEl.textContent = 'Install error: '+e; }
+    }
+
+    // Expose installer for UI or debugging
+    window.installPackage = installPackage;
+  </script>
+</body>
+</html>
